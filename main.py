@@ -18,7 +18,7 @@ from anthropic import Anthropic
 # Google APIs
 from google.oauth2.credentials import Credentials
 from google.auth.transport.requests import Request as GoogleRequest
-from google_auth_oauthlib.flow import InstalledAppFlow
+from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 
 # ─── Timezone Ecuador ────────────────────────────────────────────────
@@ -50,8 +50,10 @@ GMAIL_SCOPES    = ["https://www.googleapis.com/auth/gmail.readonly"]
 CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar"]
 ALL_SCOPES      = GMAIL_SCOPES + CALENDAR_SCOPES
 
-CREDENTIALS_FILE = os.environ.get("GOOGLE_CREDENTIALS_FILE", "/data/google_credentials.json")
-TOKEN_FILE       = os.environ.get("GOOGLE_TOKEN_FILE",       "/data/google_token.json")
+CREDENTIALS_FILE          = os.environ.get("GOOGLE_CREDENTIALS_FILE", "/data/google_credentials.json")
+TOKEN_FILE                = os.environ.get("GOOGLE_TOKEN_FILE",       "/data/google_token.json")
+# Contenido del credentials JSON — se puede poner en env var en lugar de archivo
+GOOGLE_CREDENTIALS_JSON_STR = os.environ.get("GOOGLE_CREDENTIALS_JSON", "")
 
 RAILWAY_PUBLIC_URL = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "jjassistant.up.railway.app")
 
@@ -694,12 +696,14 @@ async def auth_google():
     """Inicia el flujo OAuth2. Abri la URL que devuelve en el navegador."""
     if not os.path.exists(CREDENTIALS_FILE):
         return JSONResponse(
-            {"error": f"google_credentials.json no encontrado en {CREDENTIALS_FILE}"},
+            {"error": f"google_credentials.json no encontrado en {CREDENTIALS_FILE}. "
+                      "Seteá GOOGLE_CREDENTIALS_JSON en Railway Variables."},
             status_code=400
         )
-    flow = InstalledAppFlow.from_client_secrets_file(
+    redirect_uri = f"https://{RAILWAY_PUBLIC_URL}/auth/google/callback"
+    flow = Flow.from_client_secrets_file(
         CREDENTIALS_FILE, ALL_SCOPES,
-        redirect_uri=f"https://{RAILWAY_PUBLIC_URL}/auth/google/callback"
+        redirect_uri=redirect_uri
     )
     auth_url, _ = flow.authorization_url(
         access_type="offline",
@@ -719,9 +723,10 @@ async def auth_google_callback(code: str):
         return JSONResponse({"error": "Credentials file missing"}, status_code=400)
 
     try:
-        flow = InstalledAppFlow.from_client_secrets_file(
+        redirect_uri = f"https://{RAILWAY_PUBLIC_URL}/auth/google/callback"
+        flow = Flow.from_client_secrets_file(
             CREDENTIALS_FILE, ALL_SCOPES,
-            redirect_uri=f"https://{RAILWAY_PUBLIC_URL}/auth/google/callback"
+            redirect_uri=redirect_uri
         )
         flow.fetch_token(code=code)
         creds = flow.credentials
@@ -766,6 +771,16 @@ async def health():
 
 @app.on_event("startup")
 async def startup():
+    # Escribir google_credentials.json desde env var si no existe
+    if GOOGLE_CREDENTIALS_JSON_STR and not os.path.exists(CREDENTIALS_FILE):
+        try:
+            os.makedirs(os.path.dirname(CREDENTIALS_FILE), exist_ok=True)
+            with open(CREDENTIALS_FILE, "w") as f:
+                f.write(GOOGLE_CREDENTIALS_JSON_STR)
+            logger.info(f"Google credentials escritas desde GOOGLE_CREDENTIALS_JSON a {CREDENTIALS_FILE}")
+        except Exception as e:
+            logger.error(f"Error escribiendo credentials desde env var: {e}")
+
     scheduler.add_job(
         morning_briefing, "cron",
         hour=7, minute=50, id="morning_briefing"
