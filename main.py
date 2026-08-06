@@ -18,7 +18,7 @@ from anthropic import Anthropic
 # Google APIs
 from google.oauth2.credentials import Credentials
 from google.auth.transport.requests import Request as GoogleRequest
-from google_auth_oauthlib.flow import Flow
+from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
 # ─── Timezone Ecuador ────────────────────────────────────────────────
@@ -28,7 +28,7 @@ def now_ec() -> datetime:
     """Hora actual en Ecuador, independiente del timezone del servidor."""
     return datetime.now(TZ_EC)
 
-# ─── Logging ─────────────────────────────────────────────────────────
+# ─── Logging ────────────────────────────────────────────────────────
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s"
@@ -50,10 +50,8 @@ GMAIL_SCOPES    = ["https://www.googleapis.com/auth/gmail.readonly"]
 CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar"]
 ALL_SCOPES      = GMAIL_SCOPES + CALENDAR_SCOPES
 
-CREDENTIALS_FILE          = os.environ.get("GOOGLE_CREDENTIALS_FILE", "/data/google_credentials.json")
-TOKEN_FILE                = os.environ.get("GOOGLE_TOKEN_FILE",       "/data/google_token.json")
-# Contenido del credentials JSON — se puede poner en env var en lugar de archivo
-GOOGLE_CREDENTIALS_JSON_STR = os.environ.get("GOOGLE_CREDENTIALS_JSON", "")
+CREDENTIALS_FILE = os.environ.get("GOOGLE_CREDENTIALS_FILE", "/data/google_credentials.json")
+TOKEN_FILE       = os.environ.get("GOOGLE_TOKEN_FILE",       "/data/google_token.json")
 
 RAILWAY_PUBLIC_URL = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "jjassistant.up.railway.app")
 
@@ -63,6 +61,32 @@ estado = {
     "recordatorios_enviados": set(),   # "event_id_1h" o "event_id_15m"
     "tareas":                 [],      # lista de strings
 }
+
+# ─── Persistencia de tareas en /data ─────────────────────────────────
+STATE_FILE = "/data/estado.json"
+
+def save_state():
+    """Guarda las tareas en disco (/data/estado.json)."""
+    try:
+        os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
+        with open(STATE_FILE, "w") as f:
+            json.dump({"tareas": estado["tareas"]}, f, ensure_ascii=False, indent=2)
+        logger.info(f"Estado guardado: {len(estado['tareas'])} tarea(s)")
+    except Exception as e:
+        logger.error(f"Error guardando estado: {e}")
+
+def load_state():
+    """Carga las tareas desde disco al iniciar."""
+    if os.path.exists(STATE_FILE):
+        try:
+            with open(STATE_FILE) as f:
+                data = json.load(f)
+            estado["tareas"] = data.get("tareas", [])
+            logger.info(f"Estado cargado: {len(estado['tareas'])} tarea(s)")
+        except Exception as e:
+            logger.error(f"Error cargando estado: {e}")
+    else:
+        logger.info("Sin estado previo — empezando limpio")
 
 # ─── FastAPI ──────────────────────────────────────────────────────────
 app = FastAPI(title="JJ Assistant")
@@ -546,6 +570,7 @@ async def handle_dm(texto: str):
         tarea = re.split(r'tarea[:\s]', texto, 1, re.IGNORECASE)[-1].strip()
         if tarea:
             estado["tareas"].append(tarea)
+            save_state()
             await send_text(JJ_JID,
                 f"Tarea agregada:\n{tarea}\n\n"
                 f"Total: {len(estado['tareas'])} tarea(s)."
@@ -558,6 +583,7 @@ async def handle_dm(texto: str):
         idx = int(m.group(3)) - 1
         if 0 <= idx < len(estado["tareas"]):
             tarea = estado["tareas"].pop(idx)
+            save_state()
             await send_text(JJ_JID,
                 f"Tarea completada:\n{tarea}\n\n"
                 f"Quedan {len(estado['tareas'])} tarea(s)."
@@ -573,6 +599,7 @@ async def handle_dm(texto: str):
     if a == "tarea_agregar" and accion.get("descripcion"):
         desc = accion["descripcion"]
         estado["tareas"].append(desc)
+        save_state()
         await send_text(JJ_JID, f"Tarea agregada:\n{desc}")
         return
 
@@ -696,14 +723,12 @@ async def auth_google():
     """Inicia el flujo OAuth2. Abri la URL que devuelve en el navegador."""
     if not os.path.exists(CREDENTIALS_FILE):
         return JSONResponse(
-            {"error": f"google_credentials.json no encontrado en {CREDENTIALS_FILE}. "
-                      "Seteá GOOGLE_CREDENTIALS_JSON en Railway Variables."},
+            {"error": f"google_credentials.json no encontrado en {CREDENTIALS_FILE}"},
             status_code=400
         )
-    redirect_uri = f"https://{RAILWAY_PUBLIC_URL}/auth/google/callback"
-    flow = Flow.from_client_secrets_file(
+    flow = InstalledAppFlow.from_client_secrets_file(
         CREDENTIALS_FILE, ALL_SCOPES,
-        redirect_uri=redirect_uri
+        redirect_uri=f"https://{RAILWAY_PUBLIC_URL}/auth/google/callback"
     )
     auth_url, _ = flow.authorization_url(
         access_type="offline",
@@ -723,10 +748,9 @@ async def auth_google_callback(code: str):
         return JSONResponse({"error": "Credentials file missing"}, status_code=400)
 
     try:
-        redirect_uri = f"https://{RAILWAY_PUBLIC_URL}/auth/google/callback"
-        flow = Flow.from_client_secrets_file(
+        flow = InstalledAppFlow.from_client_secrets_file(
             CREDENTIALS_FILE, ALL_SCOPES,
-            redirect_uri=redirect_uri
+            redirect_uri=f"https://{RAILWAY_PUBLIC_URL}/auth/google/callback"
         )
         flow.fetch_token(code=code)
         creds = flow.credentials
@@ -771,16 +795,6 @@ async def health():
 
 @app.on_event("startup")
 async def startup():
-    # Escribir google_credentials.json desde env var si no existe
-    if GOOGLE_CREDENTIALS_JSON_STR and not os.path.exists(CREDENTIALS_FILE):
-        try:
-            os.makedirs(os.path.dirname(CREDENTIALS_FILE), exist_ok=True)
-            with open(CREDENTIALS_FILE, "w") as f:
-                f.write(GOOGLE_CREDENTIALS_JSON_STR)
-            logger.info(f"Google credentials escritas desde GOOGLE_CREDENTIALS_JSON a {CREDENTIALS_FILE}")
-        except Exception as e:
-            logger.error(f"Error escribiendo credentials desde env var: {e}")
-
     scheduler.add_job(
         morning_briefing, "cron",
         hour=7, minute=50, id="morning_briefing"
@@ -801,15 +815,25 @@ async def startup():
         lambda: estado["email_ids_vistos"].clear(),
         "cron", hour=0, minute=1, id="reset_emails_diario"
     )
+    scheduler.add_job(
+        save_state, "interval",
+        hours=6, id="save_state_periodico"
+    )
 
     scheduler.start()
+
+    # Cargar tareas guardadas en disco
+    load_state()
+
     logger.info("JJ Assistant iniciado!")
     logger.info(f"Hora Ecuador: {now_ec().strftime('%Y-%m-%d %H:%M:%S')}")
     logger.info(f"WhatsApp instance: {INSTANCE_NAME}")
     logger.info(f"Google auth: {'OK' if get_google_creds() else 'pendiente'}")
+    logger.info(f"Tareas cargadas: {len(estado['tareas'])}")
 
 
 @app.on_event("shutdown")
 async def shutdown():
+    save_state()  # Guardar antes de apagar
     scheduler.shutdown(wait=False)
     logger.info("JJ Assistant detenido.")
