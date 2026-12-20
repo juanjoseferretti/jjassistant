@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flota — Panel</title>
+<link rel="icon" href="/flota/icon.svg">
+<style>
+:root{--bg:#f8fafc;--card:#fff;--line:#e2e8f0;--txt:#0f172a;--mut:#64748b;--acc:#ca8a04;--bad:#dc2626}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Roboto,sans-serif}
+header{background:#0f172a;color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px}
+header h1{font-size:18px;margin:0;flex:1}
+.tabs{display:flex;gap:4px;overflow-x:auto;background:#0f172a;padding:0 12px}
+.tabs button{background:none;border:0;color:#94a3b8;padding:12px 14px;font-size:15px;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button.on{color:#fff;border-color:#facc15}
+main{max-width:900px;margin:0 auto;padding:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.kpi .l{color:var(--mut);font-size:13px}.kpi .v{font-size:26px;font-weight:700;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+input,select{font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+button.b{font-size:14px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer}
+button.p{background:#0f172a;color:#fff;border-color:#0f172a}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.mut{color:var(--mut)} .x{opacity:.4;text-decoration:line-through}
+.login{max-width:360px;margin:80px auto;text-align:center}
+.login input{width:100%;margin:12px 0}
+a{color:#2563eb}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+let KEY=localStorage.getItem('flota_admin')||'', TAB='resumen', CACHE={};
+const $=s=>document.querySelector(s);
+const money=n=>'$'+Number(n).toFixed(2);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(p,o={}){
+  const r=await fetch('/flota/api/'+p,{...o,headers:{'Content-Type':'application/json','X-Admin':KEY}});
+  if(r.status===401){KEY='';localStorage.removeItem('flota_admin');render();throw new Error('auth')}
+  if(!r.ok){const t=await r.json().catch(()=>({}));alert(t.detail||('Error '+r.status));throw new Error(r.status)}
+  return r.json();
+}
+const TZ={timeZone:'America/Guayaquil'};
+const fdate=s=>new Date(s).toLocaleString('es',{...TZ,weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const toInput=s=>s.slice(0,10);
+
+// ── Resumen ────────────────────────────────────────────────────────
+async function vResumen(desde,hasta){
+  const qs=desde?`?desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}`:'';
+  const r=await api('admin-resumen'+qs);
+  const hastaVis=new Date(new Date(r.hasta)-1000);
+  return `<div class="row">
+    <label>Desde <input type="date" id="fDesde" value="${toInput(r.desde)}"></label>
+    <label>Hasta (sin incluir) <input type="date" id="fHasta" value="${toInput(r.hasta)}"></label>
+    <button class="b p" id="btnFiltrar">Ver</button><button class="b" id="btnSemana">Última semana cerrada</button></div>
+  <p class="mut">Periodo: ${fdate(r.desde)} → ${hastaVis.toLocaleString('es',TZ)}</p>
+  <div class="kpis"><div class="kpi"><div class="l">Total peajes</div><div class="v">${money(r.total)}</div></div>
+   <div class="kpi"><div class="l">Pasadas</div><div class="v">${r.pasadas}</div></div></div>
+  ${r.carros.map(k=>`<div class="card"><div class="row" style="justify-content:space-between"><b style="font-size:17px">🚗 ${esc(k.carro)} · ${esc(k.placa)}</b><b>${money(k.total)}</b></div>
+    ${k.socio?`<p>A cobrar a <b>${esc(k.socio)}</b>: <b>${money(k.total)}</b></p>`:''}
+    <table><tr><th>Chofer</th><th class="n">Pasadas</th><th class="n">Total</th></tr>
+    ${Object.entries(k.choferes).map(([n,c])=>`<tr><td>${esc(n)}</td><td class="n">${c.pasadas}</td><td class="n">${money(c.total)}</td></tr>`).join('')}</table>
+    <p><a href="${k.link}" target="_blank">Abrir reporte para el socio ↗</a> · <a href="#" data-copy="${location.origin+k.link}">Copiar link</a></p></div>`).join('')||'<div class="card mut">Sin registros en este periodo.</div>'}
+  <div class="card"><b>Detalle</b> <span class="mut">(toca ✕ para anular un registro equivocado)</span>
+  <table><tr><th>Fecha</th><th>Chofer</th><th>Carro</th><th>Peaje</th><th class="n">Monto</th><th></th></tr>
+  ${r.registros.map(x=>`<tr><td>${fdate(x.ts)}</td><td>${esc(x.chofer)}</td><td>${esc(x.carro)}</td><td>${esc(x.peaje_nombre)}</td><td class="n">${money(x.monto)}</td>
+   <td><button class="b" data-anular="${x.id}" title="Anular">✕</button></td></tr>`).join('')}</table></div>`;
+}
+
+// ── CRUD genérico ──────────────────────────────────────────────────
+const DEF={
+  choferes:{t:'Choferes',cols:[['nombre','Nombre','text'],['pin','PIN (solo números)','text']]},
+  carros:{t:'Carros',cols:[['nombre','Nombre','text'],['placa','Placa','text'],['socio','Socio que repone (opcional)','text']]},
+  peajes:{t:'Peajes (botones)',cols:[['nombre','Nombre','text'],['monto','Monto $','number'],['orden','Orden','number']]},
+};
+async function vTabla(t){
+  const d=DEF[t], items=await api('admin/'+t); CACHE[t]=items;
+  return `<div class="card"><b>Agregar</b><div class="row" style="margin-top:10px">
+    ${d.cols.map(([k,l,ty])=>`<input id="new_${k}" type="${ty}" placeholder="${l}" ${ty==='number'?'step="0.01"':''}>`).join('')}
+    <button class="b p" id="btnAdd">Agregar</button></div></div>
+  <div class="card"><table><tr>${d.cols.map(c=>`<th>${c[1]}</th>`).join('')}<th>Activo</th><th></th></tr>
+  ${items.map(it=>`<tr class="${it.activo?'':'x'}">${d.cols.map(([k,,ty])=>`<td><input data-id="${it.id}" data-k="${k}" type="${ty}" value="${esc(it[k])}" ${ty==='number'?'step="0.01" style="width:90px"':''}></td>`).join('')}
+   <td><input type="checkbox" data-id="${it.id}" data-k="activo" ${it.activo?'checked':''}></td>
+   <td><button class="b" data-save="${it.id}">Guardar</button></td></tr>`).join('')}</table>
+  <p class="mut">Desactivar en vez de borrar: así el historial queda intacto.</p></div>`;
+}
+
+async function render(){
+  if(!KEY){
+    $('#app').innerHTML=`<div class="login"><h2>Panel de Flota</h2><input id="key" type="password" placeholder="Clave de administrador"><button class="b p" id="btnLogin" style="width:100%">Entrar</button></div>`;
+    $('#btnLogin').onclick=async()=>{KEY=$('#key').value;localStorage.setItem('flota_admin',KEY);render()};
+    return;
+  }
+  const tabs=[['resumen','Resumen'],['choferes','Choferes'],['carros','Carros'],['peajes','Peajes'],['mas','+ Módulos']];
+  $('#app').innerHTML=`<header><h1>🛣️ Flota · Control de peajes</h1><a href="/flota/" style="color:#facc15">App chofer ↗</a></header>
+   <div class="tabs">${tabs.map(([k,n])=>`<button data-tab="${k}" class="${TAB===k?'on':''}">${n}</button>`).join('')}</div><main id="main">Cargando…</main>`;
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{TAB=b.dataset.tab;render()});
+  try{
+    let html;
+    if(TAB==='resumen') html=await vResumen(window._desde,window._hasta);
+    else if(TAB==='mas') html=`<div class="card"><b>Próximos módulos</b><p class="mut">Espacio reservado para: combustible, mantenimiento, viajes, ingresos por carro…</p></div>`;
+    else html=await vTabla(TAB);
+    $('#main').innerHTML=html; bindMain();
+  }catch(e){}
+}
+function bindMain(){
+  const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
+  on('btnFiltrar',()=>{window._desde=$('#fDesde').value;window._hasta=$('#fHasta').value;render()});
+  on('btnSemana',()=>{window._desde=window._hasta=null;render()});
+  on('btnAdd',async()=>{
+    const body={};DEF[TAB].cols.forEach(([k,,ty])=>{const v=$('#new_'+k).value;body[k]=ty==='number'?Number(v||0):v.trim()});
+    if(!body.nombre)return alert('Falta el nombre');
+    if(TAB==='choferes'&&!/^\d{4,8}$/.test(body.pin))return alert('El PIN debe tener 4 a 8 números');
+    await api('admin/'+TAB,{method:'POST',body:JSON.stringify(body)});render();
+  });
+  document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.save, body={id};
+    document.querySelectorAll(`[data-id="${id}"]`).forEach(i=>{body[i.dataset.k]=i.type==='checkbox'?(i.checked?1:0):i.type==='number'?Number(i.value):i.value});
+    await api('admin/'+TAB,{method:'POST',body:JSON.stringify(body)});render();
+  });
+  document.querySelectorAll('[data-anular]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('¿Anular este registro?'))return; await api('admin-anular/'+b.dataset.anular,{method:'POST'});render();
+  });
+  document.querySelectorAll('[data-copy]').forEach(a=>a.onclick=e=>{e.preventDefault();navigator.clipboard.writeText(a.dataset.copy);a.textContent='¡Copiado!'});
+}
+render();
+</script>
+</body>
+</html>
