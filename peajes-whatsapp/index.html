@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Peajes</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#f8fafc;--mut:#94a3b8;--ok:#22c55e;--acc:#facc15;--bad:#ef4444;--wa:#25d366}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Roboto,sans-serif}
+body{display:flex;flex-direction:column;user-select:none}
+header{padding:14px 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header .who{font-weight:700;font-size:18px;flex:1}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:15px;color:var(--txt)}
+main{flex:1;overflow:auto;padding:12px 12px 110px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.big{min-height:120px;border-radius:18px;background:var(--card);color:var(--txt);font-size:20px;font-weight:700;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px;text-align:center;
+  border:2px solid var(--line);transition:transform .08s}
+.big:active{transform:scale(.96);background:#334155}
+.big .m{font-size:26px;color:var(--acc)}
+.big.alt{border-style:dashed;color:var(--mut)}
+.big small{color:var(--mut);font-weight:500;font-size:15px}
+h2{font-size:16px;color:var(--mut);font-weight:600;margin:6px 4px 12px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#020617;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:12px 0 14px;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative}
+nav button .i{font-size:24px}
+nav button.on{color:var(--acc)}
+nav .dot{position:absolute;top:8px;right:calc(50% - 20px);width:12px;height:12px;border-radius:50%;background:var(--bad)}
+.toast{position:fixed;left:12px;right:12px;bottom:92px;background:var(--ok);color:#052e16;border-radius:16px;padding:16px 18px;
+  font-size:18px;font-weight:700;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px #0008;transform:translateY(220%);transition:transform .2s;visibility:hidden}
+.toast.show{transform:none;visibility:visible}
+.toast span{flex:1}
+.toast button{background:#052e16;color:#fff;border:0;border-radius:10px;padding:12px 14px;font-size:15px;font-weight:700}
+.banner{background:var(--acc);color:#1a1a1a;border-radius:14px;padding:14px 16px;font-weight:700;font-size:17px;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+.banner button{margin-left:auto;background:#1a1a1a;color:#fff;border:0;border-radius:10px;padding:10px 12px;font-weight:700;font-size:15px}
+.list{background:var(--card);border-radius:14px;overflow:hidden}
+.row{display:flex;padding:14px;border-bottom:1px solid var(--line);gap:10px;align-items:center}
+.row:last-child{border:0}
+.row .t{color:var(--mut);font-size:14px;width:84px}
+.row .p{flex:1}
+.row .v{font-weight:700}
+.row .x{background:none;border:1px solid var(--line);color:var(--mut);border-radius:8px;width:34px;height:34px;font-size:16px}
+.total{display:flex;justify-content:space-between;font-size:20px;font-weight:700;padding:16px 6px}
+.wa{width:100%;background:var(--wa);color:#052e16;border:0;border-radius:16px;padding:20px;font-size:20px;font-weight:800;margin:6px 0 12px;display:flex;align-items:center;justify-content:center;gap:10px}
+.wa.sec{background:var(--card);color:var(--txt);border:2px solid var(--line);font-size:17px;padding:16px}
+.mut{color:var(--mut)}
+.seg{display:flex;background:var(--card);border-radius:12px;padding:4px;margin-bottom:12px}
+.seg button{flex:1;background:none;border:0;color:var(--mut);padding:12px;font-size:15px;border-radius:9px;font-weight:600}
+.seg button.on{background:var(--line);color:var(--txt)}
+label{display:block;color:var(--mut);font-size:14px;margin:14px 4px 6px}
+input,textarea{width:100%;font-size:18px;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-family:inherit;user-select:text}
+textarea{min-height:130px;line-height:1.5}
+.hint{color:var(--mut);font-size:13px;margin:6px 4px 0}
+.prim{width:100%;background:var(--acc);color:#1a1a1a;border:0;border-radius:14px;padding:18px;font-size:18px;font-weight:800;margin-top:20px}
+.pin{max-width:340px;margin:30px auto;text-align:center}
+.pin .dots{font-size:40px;letter-spacing:14px;height:56px;margin:16px 0}
+.pin .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pin .keys button{height:72px;font-size:28px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--txt)}
+.err{color:var(--bad);min-height:22px}
+dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:18px;width:90%;max-width:380px}
+dialog .acts{display:flex;gap:10px;margin-top:12px}
+dialog .acts button{flex:1;padding:16px;font-size:18px;border-radius:12px;border:0;font-weight:700}
+.b-prim{background:var(--acc);color:#1a1a1a}.b-sec{background:var(--line);color:var(--txt)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"><span id="toastTxt"></span><button id="undo">DESHACER</button></div>
+<dialog id="otro">
+  <form method="dialog">
+    <h3 style="margin-top:0">Otro peaje</h3>
+    <input id="otroNom" placeholder="Nombre del peaje">
+    <div style="height:10px"></div>
+    <input id="otroMonto" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="Monto $">
+    <div class="acts"><button class="b-sec" value="no">Cancelar</button><button class="b-prim" value="si">Registrar</button></div>
+  </form>
+</dialog>
+<script>
+/* ════════════════════════════════════════════════════════════════════
+   PEAJES — versión de prueba (sin servidor)
+   - Todo se guarda en ESTE teléfono.
+   - El chofer envía el reporte por WhatsApp al dueño.
+   - Semana: domingo 00:00 → domingo 00:00. El domingo se pide enviar la semana que cerró.
+   ════════════════════════════════════════════════════════════════════ */
+const NUMERO_DUENO_DEFECTO = '593994386203';   // WhatsApp del dueño (se puede cambiar en Ajustes)
+
+const K = 'peajes_v1_';
+const LS = {
+  get:(k,d)=>{try{return JSON.parse(localStorage.getItem(K+k))??d}catch{return d}},
+  set:(k,v)=>localStorage.setItem(K+k,JSON.stringify(v)),
+};
+let cfg = LS.get('cfg', null);        // {chofer, numero, clave, carros:[{nombre,placa}], peajes:[{nombre,monto}]}
+let regs = LS.get('regs', []);         // [{id, ts, carro, placa, peaje, monto, lat, lon}]
+let enviados = LS.get('enviados', {}); // {inicioSemanaISO: fechaEnvioISO}
+let carro = LS.get('carro', null);
+let tab = 'peajes', semSel = 'pasada', pinIn = '', pinErr = '', pinOk = null, ultimo = null, toastT = null;
+
+const $ = s=>document.querySelector(s);
+const money = n=>'$'+Number(n).toFixed(2);
+const esc = s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const save = ()=>{LS.set('regs',regs);LS.set('enviados',enviados);LS.set('carro',carro);LS.set('cfg',cfg)};
+const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const DIAS = ['dom','lun','mar','mié','jue','vie','sáb'];
+const p2 = n=>String(n).padStart(2,'0');
+const fDia = d=>`${DIAS[d.getDay()]} ${p2(d.getDate())}/${p2(d.getMonth()+1)}`;
+const fHora = d=>`${p2(d.getHours())}:${p2(d.getMinutes())}`;
+
+// Pedir al navegador que no borre los datos por falta de espacio
+navigator.storage && navigator.storage.persist && navigator.storage.persist();
+
+// ── Semanas (domingo 00:00 → domingo 00:00) ─────────────────────────
+function inicioSemana(d=new Date()){ const x=new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate()-x.getDay()); return x; }
+function semana(cual){
+  const ini = inicioSemana(); if(cual==='pasada') ini.setDate(ini.getDate()-7);
+  const fin = new Date(ini); fin.setDate(fin.getDate()+7);
+  return {ini, fin, items: regs.filter(r=>{const t=new Date(r.ts);return t>=ini&&t<fin}).sort((a,b)=>a.ts<b.ts?-1:1)};
+}
+const pasadaPendiente = ()=>{ const s=semana('pasada'); return s.items.length>0 && !enviados[s.ini.toISOString()]; };
+
+// ── Registrar ───────────────────────────────────────────────────────
+function registrar(peaje){
+  const r={id:uid(),ts:new Date().toISOString(),carro:carro.nombre,placa:carro.placa,peaje:peaje.nombre,monto:Number(peaje.monto)};
+  regs.push(r); save(); ultimo=r;
+  navigator.vibrate&&navigator.vibrate(120);
+  toast('✓ '+peaje.nombre+' '+money(peaje.monto));
+  navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{
+    const x=regs.find(z=>z.id===r.id); if(x){x.lat=+p.coords.latitude.toFixed(5);x.lon=+p.coords.longitude.toFixed(5);save()}
+  },()=>{},{timeout:8000,maximumAge:60000});
+  render();
+}
+function deshacer(){ if(!ultimo)return; regs=regs.filter(r=>r.id!==ultimo.id); ultimo=null; save(); $('#toast').classList.remove('show'); render(); }
+function toast(t){ $('#toastTxt').textContent=t; $('#toast').classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(()=>{$('#toast').classList.remove('show');ultimo=null},8000); }
+$('#undo').onclick=deshacer;
+
+// ── Mensaje de WhatsApp ─────────────────────────────────────────────
+function mensaje(s){
+  const finVis=new Date(s.fin-1000);
+  const L=[`*REPORTE DE PEAJES*`,`Chofer: *${cfg.chofer}*`,`Semana: ${fDia(s.ini)} al ${fDia(finVis)}/${finVis.getFullYear()}`,''];
+  const porCarro={};
+  s.items.forEach(r=>(porCarro[r.carro+'|'+r.placa]=porCarro[r.carro+'|'+r.placa]||[]).push(r));
+  Object.entries(porCarro).forEach(([k,items])=>{
+    const [c,pl]=k.split('|'); const tot=items.reduce((a,r)=>a+r.monto,0);
+    L.push(`🚗 *${c}*${pl?' ('+pl+')':''}`);
+    items.forEach(r=>{const t=new Date(r.ts);L.push(`${fDia(t)} ${fHora(t)} · ${r.peaje} · ${money(r.monto)}${r.lat?' 📍':''}`)});
+    L.push(`Subtotal ${c}: *${money(tot)}* (${items.length} pasadas)`,'');
+  });
+  if(!s.items.length) L.push('Sin peajes registrados.','');
+  L.push(`*TOTAL: ${money(s.items.reduce((a,r)=>a+r.monto,0))}* (${s.items.length} pasadas)`);
+  return L.join('\n');
+}
+function enviar(cual){
+  const s=semana(cual);
+  const url='https://wa.me/'+cfg.numero.replace(/\D/g,'')+'?text='+encodeURIComponent(mensaje(s));
+  if(cual==='pasada'){ enviados[s.ini.toISOString()]=new Date().toISOString(); save(); }
+  location.href=url; setTimeout(render,500);
+}
+
+// ── Pantallas ───────────────────────────────────────────────────────
+function vSetup(){
+  const c=cfg||{chofer:'',numero:NUMERO_DUENO_DEFECTO,clave:'',carros:[],peajes:[]};
+  return `<main style="padding-bottom:40px"><h1 style="margin:8px 4px 0">⚙️ Configuración</h1>
+  <p class="mut" style="margin:6px 4px">La hace el dueño al entregar el teléfono.</p>
+  <label>Nombre del chofer</label><input id="sChofer" value="${esc(c.chofer)}" placeholder="Ej: Pedro">
+  <label>WhatsApp del dueño (con código de país)</label><input id="sNum" inputmode="tel" value="${esc(c.numero)}">
+  <label>Carros — uno por línea: <b>Nombre, Placa</b></label>
+  <textarea id="sCarros" placeholder="Carro 1, GBA-1234&#10;Carro 2, PCX-5678">${esc(c.carros.map(x=>x.nombre+', '+x.placa).join('\n'))}</textarea>
+  <label>Peajes — uno por línea: <b>Nombre, Monto</b></label>
+  <textarea id="sPeajes" placeholder="Durán, 1&#10;Boliche, 1&#10;Naranjal, 2">${esc(c.peajes.map(x=>x.nombre+', '+x.monto).join('\n'))}</textarea>
+  <label>Clave del dueño (4 números)</label><input id="sClave" type="password" inputmode="numeric" maxlength="8" value="${esc(c.clave)}">
+  <div class="hint">Protege esta pantalla y el borrado de registros. El chofer no debe saberla.</div>
+  <div class="err" id="sErr"></div>
+  <button class="prim" id="sGuardar">Guardar</button>
+  ${cfg?'<button class="wa sec" id="sCancel" style="margin-top:10px">Cancelar</button>':''}</main>`;
+}
+function vClave(){
+  const d='●'.repeat(pinIn.length)||'&nbsp;';
+  return `<div class="pin"><h2 style="color:var(--txt);font-size:20px">Clave del dueño</h2>
+  <div class="dots">${d}</div><div class="err">${pinErr}</div>
+  <div class="keys">${[1,2,3,4,5,6,7,8,9,'✕',0,'OK'].map(x=>`<button data-k="${x}">${x}</button>`).join('')}</div></div>`;
+}
+function vPeajes(){
+  let h='';
+  if(pasadaPendiente()) h+=`<div class="banner">📤 Envía el reporte de la semana pasada <button id="bnEnviar">ENVIAR</button></div>`;
+  if(!carro) return h+`<h2>¿Qué carro manejas hoy?</h2><div class="grid">${cfg.carros.map((c,i)=>
+    `<button class="big" data-carro="${i}">🚗 ${esc(c.nombre)}<small>${esc(c.placa)}</small></button>`).join('')}</div>`;
+  const hoy=new Date().toDateString();
+  const hoyTot=regs.filter(r=>new Date(r.ts).toDateString()===hoy).reduce((a,r)=>a+r.monto,0);
+  return h+`<h2>Toca el peaje que acabas de pasar · Hoy: ${money(hoyTot)}</h2><div class="grid">
+   ${cfg.peajes.map((p,i)=>`<button class="big" data-peaje="${i}">${esc(p.nombre)}<span class="m">${money(p.monto)}</span></button>`).join('')}
+   <button class="big alt" id="btnOtro">＋ Otro peaje</button></div>`;
+}
+function vSemana(){
+  const s=semana(semSel), tot=s.items.reduce((a,r)=>a+r.monto,0);
+  const env=enviados[s.ini.toISOString()];
+  return `<div class="seg"><button data-sem="pasada" class="${semSel==='pasada'?'on':''}">Semana pasada</button>
+    <button data-sem="actual" class="${semSel==='actual'?'on':''}">Esta semana</button></div>
+  <h2>${fDia(s.ini)} al ${fDia(new Date(s.fin-1000))} · ${s.items.length} pasadas</h2>
+  <button class="wa" id="btnEnviar">💬 Enviar por WhatsApp</button>
+  ${semSel==='pasada'&&env?`<p class="mut" style="margin:-4px 4px 12px">✓ Enviado el ${fDia(new Date(env))} ${fHora(new Date(env))}. Puedes reenviarlo.</p>`:''}
+  ${semSel==='actual'?'<p class="mut" style="margin:-4px 4px 12px">La semana aún no cierra. El domingo te pediremos enviarla completa.</p>':''}
+  <div class="list">${s.items.slice().reverse().map(r=>{const t=new Date(r.ts);
+    return `<div class="row"><div class="t">${fDia(t)}<br>${fHora(t)}</div>
+    <div class="p">${esc(r.peaje)}<br><small class="mut">${esc(r.carro)}${r.lat?' · 📍':''}</small></div>
+    <div class="v">${money(r.monto)}</div><button class="x" data-borrar="${r.id}">✕</button></div>`}).join('')
+    ||'<div class="row"><div class="p mut">Sin registros</div></div>'}</div>
+  <div class="total"><span>Total</span><span>${money(tot)}</span></div>`;
+}
+function vMas(){
+  const mod=(i,n)=>`<div class="row" style="opacity:.5"><div style="font-size:26px">${i}</div><div class="p"><b>${n}</b><br><small class="mut">Próximamente</small></div></div>`;
+  return `<h2>Módulos</h2><div class="list">${mod('⛽','Combustible')}${mod('🧾','Gastos varios')}${mod('📍','Viajes / rutas')}</div>
+  <h2 style="margin-top:24px">Cuenta</h2><div class="list">
+   <div class="row"><div class="p">Chofer: <b>${esc(cfg.chofer)}</b></div></div>
+   <div class="row" id="btnCarro"><div class="p">Cambiar de carro</div><div>›</div></div>
+   <div class="row" id="btnAjustes"><div class="p">⚙️ Ajustes (solo dueño)</div><div>›</div></div></div>
+  <p class="mut" style="margin:16px 4px;font-size:13px">Los datos se guardan solo en este teléfono. No borres los datos del navegador.</p>`;
+}
+
+function render(){
+  if(pinOk) { $('#app').innerHTML=vClave(); return bind(); }
+  if(!cfg||tab==='setup'){ $('#app').innerHTML=vSetup(); return bind(); }
+  const tabs=[['peajes','🛣️','Peajes'],['semana','📋','Semana'],['mas','☰','Más']];
+  $('#app').innerHTML=`<header><div class="who">👤 ${esc(cfg.chofer)}</div>
+    ${carro?`<button class="chip" id="chipCarro">🚗 ${esc(carro.nombre)} ▾</button>`:''}</header>
+    <main>${{peajes:vPeajes,semana:vSemana,mas:vMas}[tab]()}</main>
+    <nav>${tabs.map(([k,i,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}"><span class="i">${i}</span>${n}${k==='semana'&&pasadaPendiente()?'<span class="dot"></span>':''}</button>`).join('')}</nav>`;
+  bind();
+}
+function pedirClave(accion){ pinIn=''; pinErr=''; pinOk=accion; render(); }
+function bind(){
+  const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
+  const all=(sel,f)=>document.querySelectorAll(sel).forEach(b=>b.onclick=()=>f(b));
+  all('[data-tab]',b=>{tab=b.dataset.tab;render()});
+  all('[data-sem]',b=>{semSel=b.dataset.sem;render()});
+  all('[data-carro]',b=>{carro=cfg.carros[b.dataset.carro];save();render()});
+  all('[data-peaje]',b=>registrar(cfg.peajes[b.dataset.peaje]));
+  all('[data-borrar]',b=>pedirClave(()=>{regs=regs.filter(r=>r.id!==b.dataset.borrar);save()}));
+  all('[data-k]',b=>{const k=b.dataset.k;
+    if(k==='✕'){pinOk=null;return render()}
+    if(k==='OK'){ if(pinIn===cfg.clave){const f=pinOk;pinOk=null;f();} else {pinErr='Clave incorrecta';pinIn=''} return render(); }
+    if(pinIn.length<8)pinIn+=k; render();});
+  on('chipCarro',()=>{carro=null;tab='peajes';save();render()});
+  on('btnCarro',()=>{carro=null;tab='peajes';save();render()});
+  on('btnAjustes',()=>pedirClave(()=>{tab='setup'}));
+  on('bnEnviar',()=>enviar('pasada'));
+  on('btnEnviar',()=>enviar(semSel));
+  on('btnOtro',()=>{$('#otroNom').value='';$('#otroMonto').value='';$('#otro').showModal()});
+  on('sCancel',()=>{tab='mas';render()});
+  on('sGuardar',()=>{
+    const lineas=id=>$(id).value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const i=l.lastIndexOf(',');return i<0?[l,'']:[l.slice(0,i).trim(),l.slice(i+1).trim()]});
+    const nuevo={chofer:$('#sChofer').value.trim(),numero:$('#sNum').value.replace(/\D/g,''),clave:$('#sClave').value.trim(),
+      carros:lineas('#sCarros').map(([n,p])=>({nombre:n,placa:p})),
+      peajes:lineas('#sPeajes').map(([n,m])=>({nombre:n,monto:Number(String(m).replace('$','').replace(',','.'))}))};
+    const err=!nuevo.chofer?'Falta el nombre del chofer':nuevo.numero.length<10?'Revisa el número de WhatsApp (ej. 593991234567)':
+      !nuevo.carros.length?'Agrega al menos un carro':!nuevo.peajes.length?'Agrega al menos un peaje':
+      nuevo.peajes.some(p=>!(p.monto>0))?'Cada peaje necesita un monto (ej. Durán, 1)':!/^\d{4,8}$/.test(nuevo.clave)?'La clave debe tener 4 a 8 números':'';
+    if(err){$('#sErr').textContent=err;return}
+    cfg=nuevo; if(carro&&!cfg.carros.some(c=>c.nombre===carro.nombre))carro=null; tab='peajes'; save(); render();
+  });
+}
+$('#otro').addEventListener('close',()=>{
+  if($('#otro').returnValue!=='si')return;
+  const m=parseFloat($('#otroMonto').value), n=$('#otroNom').value.trim()||'Otro peaje';
+  if(m>0&&m<1000) registrar({nombre:n,monto:m});
+});
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) render(); });
+
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+render();
+</script>
+</body>
+</html>
