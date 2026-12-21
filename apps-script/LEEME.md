@@ -9,16 +9,16 @@ Reemplaza la versión de Railway. No hay servidor: todo vive en tu Google Drive.
 
 Hoja: [Flota — Control de Peajes](https://docs.google.com/spreadsheets/d/1D3WnqPcu1ipgAREFQNaH7dQ3FK7zDUg0RFhyZKhba4A/edit)
 
-## Instalación (una sola vez, unos 5 minutos, mejor desde la computadora)
+## Instalación (una sola vez, unos 3 minutos, mejor desde la computadora)
 
 1. Abre la hoja y ve al menú **Extensiones → Apps Script**.
-2. Verás un archivo `Código.gs`. Borra todo lo que tiene y pega el contenido de **`Codigo.gs`**. Guarda (ícono de disquete).
-3. Junto a **Archivos**, toca **＋ → HTML** y ponle de nombre exactamente `Index`. Borra lo que trae, pega el contenido de **`Index.html`** y guarda.
-4. Arriba, junto al botón **▶ Ejecutar**, elige la función **`instalar`** y toca **Ejecutar**.
+2. Verás un archivo `Código.gs`. Borra todo lo que tiene, pega **todo** el contenido de **`Flota_TodoEnUno.gs`** y guarda (ícono de disquete).
+   - Si prefieres los dos archivos por separado: `Codigo.gs` en `Código.gs`, y un archivo HTML llamado `Index` con `Index.html`.
+3. Arriba, junto al botón **▶ Ejecutar**, elige la función **`instalar`** y toca **Ejecutar**.
    - Google te pedirá permisos. Toca **Revisar permisos**, elige tu cuenta y, si dice "Google no verificó esta app", toca **Configuración avanzada → Ir a Flota (no seguro) → Permitir**.
    - Es normal: la "app" es tu propio código y solo accede a tu hoja y a tu correo.
    - Esto crea las pestañas de la hoja y programa el correo de los domingos.
-5. Toca **Implementar → Nueva implementación**. En el engranaje ⚙ elige **Aplicación web**:
+4. Toca **Implementar → Nueva implementación**. En el engranaje ⚙ elige **Aplicación web**:
    - **Ejecutar como:** Yo
    - **Quién tiene acceso:** Cualquier usuario
    - Toca **Implementar** y **copia la URL** (termina en `/exec`). Ese es el link del chofer.
