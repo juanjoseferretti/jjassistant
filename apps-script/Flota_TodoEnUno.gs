@@ -1,3 +1,5 @@
+/** @OnlyCurrentDoc */
+
 /**
  * FLOTA — Control de peajes por chofer y carro (versión Google Sheets, costo $0)
  *
