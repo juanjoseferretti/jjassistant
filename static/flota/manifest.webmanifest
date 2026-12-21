@@ -1,0 +1,13 @@
+{
+  "name": "Flota — Control de Peajes",
+  "short_name": "Peajes",
+  "start_url": "/flota/",
+  "scope": "/flota/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {"src": "/flota/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

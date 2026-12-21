@@ -91,6 +91,10 @@ def load_state():
 # ─── FastAPI ──────────────────────────────────────────────────────────
 app = FastAPI(title="JJ Assistant")
 
+# Módulo Flota (control de peajes por chofer/carro) — ver flota.py
+import flota
+app.include_router(flota.router)
+
 # ─── APScheduler ─────────────────────────────────────────────────────
 scheduler = AsyncIOScheduler(timezone="America/Guayaquil")
 
@@ -819,6 +823,10 @@ async def startup():
         save_state, "interval",
         hours=6, id="save_state_periodico"
     )
+
+    # Flota: reporte semanal de peajes, domingos 09:00 (hora Ecuador)
+    flota.init_db()
+    flota.registrar_jobs(scheduler, send_text, JJ_JID, f"https://{RAILWAY_PUBLIC_URL}")
 
     scheduler.start()
 
