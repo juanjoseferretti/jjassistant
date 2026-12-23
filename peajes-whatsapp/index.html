@@ -120,8 +120,16 @@ async function huella(t){
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 }
 const claveOk = async t => cfg.claveH ? (await huella(t))===cfg.claveH : t===cfg.clave;
-const empaquetar = o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const desempaquetar = t=>JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/')))));
+// El link usa solo 0-9 y a-f: WhatsApp no le aplica formato (_cursiva_, *negrita*, ~tachado~) ni lo corta
+const empaquetar = o=>[...new TextEncoder().encode(JSON.stringify(o))].map(b=>b.toString(16).padStart(2,'0')).join('');
+function desempaquetar(t){
+  t=decodeURIComponent(t).trim();
+  if(/^[0-9a-f]+$/i.test(t)){
+    if(t.length%2) throw new Error('incompleto');
+    return JSON.parse(new TextDecoder().decode(new Uint8Array(t.match(/../g).map(h=>parseInt(h,16)))));
+  }
+  return JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/')))));   // links viejos
+}
 function linkChofer(nombre){
   const base=location.origin+location.pathname.replace(/index\.html$/,'');
   return base+'#c='+empaquetar({chofer:nombre,numero:cfg.numero,claveH:cfg.claveH,carros:cfg.carros,peajes:cfg.peajes});
@@ -136,7 +144,7 @@ function mensajeChofer(nombre){
 }
 // Si se abrió con un link de configuración (#c=...), aplicarlo
 (function(){
-  const m=location.hash.match(/^#c=([\w-]+)/); if(!m) return;
+  const m=location.hash.match(/^#c=([\w.%-]+)/); if(!m) return;
   try{
     const nuevo=desempaquetar(m[1]);
     if(nuevo.chofer&&nuevo.carros&&nuevo.peajes&&nuevo.numero){
