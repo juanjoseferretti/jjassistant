@@ -450,8 +450,6 @@ async def evening_summary():
     if emails_hoy:
         msg += f"Emails procesados hoy: {emails_hoy}\n\n"
 
-    msg += "Manana te aviso a las 7:50 AM"
-
     await send_text(JJ_JID, msg)
     logger.info("Evening summary enviado")
 
@@ -799,22 +797,8 @@ async def health():
 
 @app.on_event("startup")
 async def startup():
-    scheduler.add_job(
-        morning_briefing, "cron",
-        hour=7, minute=50, id="morning_briefing"
-    )
-    scheduler.add_job(
-        evening_summary, "cron",
-        hour=20, minute=30, id="evening_summary"
-    )
-    scheduler.add_job(
-        poll_gmail, "interval",
-        minutes=20, id="gmail_poll"
-    )
-    scheduler.add_job(
-        check_recordatorios, "interval",
-        minutes=5, id="recordatorios"
-    )
+    # Mensajes automáticos (resúmenes 7:50 y 20:30, avisos de correo y
+    # recordatorios de agenda) dados de baja el 2026-12-23 a pedido de JJ.
     scheduler.add_job(
         lambda: estado["email_ids_vistos"].clear(),
         "cron", hour=0, minute=1, id="reset_emails_diario"
