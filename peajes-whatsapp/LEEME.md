@@ -11,10 +11,23 @@
 2. Arrastra la carpeta `peajes-whatsapp` completa al recuadro.
 3. Netlify te da un link tipo `https://algo-123.netlify.app`. En **Site configuration → Change site name** puedes ponerle uno más fácil.
 
-## Entregarla a cada chofer
-1. En el teléfono del chofer, abre el link en **Chrome** → menú ⋮ → **Agregar a pantalla de inicio**.
-2. Abre el ícono. La primera vez sale **Configuración**: nombre del chofer, tu WhatsApp, carros, peajes y tu clave.
-3. Acepta el permiso de **ubicación** (cada peaje queda marcado con 📍).
+## Configurar tu teléfono (una vez)
+1. Abre el link de Netlify en **tu** teléfono y llena la **Configuración**: tu nombre, tu WhatsApp, carros, peajes y tu clave.
+
+## Enviar la app a cada chofer (por WhatsApp)
+1. En la app: **Más → Ajustes** → tu clave.
+2. Abajo, en **📲 Enviar la app a un chofer**, escribe su nombre y toca **Enviar link por WhatsApp**.
+3. Elige el contacto del chofer y envía. Le llega un mensaje con el link y las instrucciones.
+4. Al abrir el link, su app queda configurada sola: le aparece **"¡Listo, Pedro!"** con los pasos para instalarla.
+   No ve tu clave. Si cambias carros o precios, guarda y vuelve a enviarle el link (sus registros se mantienen).
+
+## Reporte semanal
+- **Domingo:** aviso amarillo "envía el reporte de la semana".
+- **Desde el lunes, si no lo envió:** aviso **rojo** y pantalla completa cada vez que abre la app, hasta que lo envíe.
+- Si no hubo peajes, igual te llega el reporte con "Sin peajes registrados", así sabes que no se olvidó.
+
+## Actualizar la app en Netlify
+Netlify → tu sitio → **Deploys** → arrastra la carpeta `peajes-whatsapp` al recuadro de abajo. El link no cambia.
 
 ## Límites de la prueba
 - Si el chofer **borra los datos de Chrome** o pierde el teléfono, se pierde lo que no haya enviado.

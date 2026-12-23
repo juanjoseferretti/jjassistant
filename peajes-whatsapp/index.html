@@ -96,21 +96,57 @@ const LS = {
   get:(k,d)=>{try{return JSON.parse(localStorage.getItem(K+k))??d}catch{return d}},
   set:(k,v)=>localStorage.setItem(K+k,JSON.stringify(v)),
 };
-let cfg = LS.get('cfg', null);        // {chofer, numero, clave, carros:[{nombre,placa}], peajes:[{nombre,monto}]}
+let cfg = LS.get('cfg', null);        // {chofer, numero, claveH, carros:[{nombre,placa}], peajes:[{nombre,monto}]}
 let regs = LS.get('regs', []);         // [{id, ts, carro, placa, peaje, monto, lat, lon}]
 let enviados = LS.get('enviados', {}); // {inicioSemanaISO: fechaEnvioISO}
 let carro = LS.get('carro', null);
-let tab = 'peajes', semSel = 'pasada', pinIn = '', pinErr = '', pinOk = null, ultimo = null, toastT = null;
+let desde = LS.get('desde', null);   // cuándo se configuró este teléfono
+let avisoVisto = false;
+let tab = 'peajes', semSel = 'pasada', pinIn = '', pinErr = '', pinOk = null, ultimo = null, toastT = null, bienvenida = false;
 
 const $ = s=>document.querySelector(s);
 const money = n=>'$'+Number(n).toFixed(2);
 const esc = s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const save = ()=>{LS.set('regs',regs);LS.set('enviados',enviados);LS.set('carro',carro);LS.set('cfg',cfg)};
+const save = ()=>{if(cfg&&!desde)desde=new Date().toISOString();LS.set('desde',desde);LS.set('regs',regs);LS.set('enviados',enviados);LS.set('carro',carro);LS.set('cfg',cfg)};
 const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const DIAS = ['dom','lun','mar','mié','jue','vie','sáb'];
 const p2 = n=>String(n).padStart(2,'0');
 const fDia = d=>`${DIAS[d.getDay()]} ${p2(d.getDate())}/${p2(d.getMonth()+1)}`;
 const fHora = d=>`${p2(d.getHours())}:${p2(d.getMinutes())}`;
+
+// ── Clave (se guarda solo su huella, no la clave) y links de configuración ──
+async function huella(t){
+  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('peajes|'+t));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+const claveOk = async t => cfg.claveH ? (await huella(t))===cfg.claveH : t===cfg.clave;
+const empaquetar = o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const desempaquetar = t=>JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/')))));
+function linkChofer(nombre){
+  const base=location.origin+location.pathname.replace(/index\.html$/,'');
+  return base+'#c='+empaquetar({chofer:nombre,numero:cfg.numero,claveH:cfg.claveH,carros:cfg.carros,peajes:cfg.peajes});
+}
+function mensajeChofer(nombre){
+  return `Hola ${nombre} 👋\nEsta es la app para registrar los *peajes*.\n\n`+
+    `*1.* Abre este link (ya viene con tu nombre, los carros y los peajes):\n${linkChofer(nombre)}\n\n`+
+    `*2.* En Chrome toca los *3 puntitos ⋮* arriba a la derecha → *Agregar a pantalla de inicio*. Te queda el ícono de la app.\n\n`+
+    `*3.* Cada vez que pases un peaje, abre la app y toca el botón de ese peaje. Si te equivocas, toca *DESHACER*.\n\n`+
+    `*4.* El *domingo* te sale un aviso amarillo: toca *ENVIAR* y me llega el reporte por WhatsApp.\n\n`+
+    `Si te pide *ubicación*, dale Permitir. Gracias 🙌`;
+}
+// Si se abrió con un link de configuración (#c=...), aplicarlo
+(function(){
+  const m=location.hash.match(/^#c=([\w-]+)/); if(!m) return;
+  try{
+    const nuevo=desempaquetar(m[1]);
+    if(nuevo.chofer&&nuevo.carros&&nuevo.peajes&&nuevo.numero){
+      if(!cfg || confirm('¿Actualizar la app con la configuración de '+nuevo.chofer+'? Tus registros se mantienen.')){
+        cfg=nuevo; if(carro&&!cfg.carros.some(c=>c.nombre===carro.nombre))carro=null; bienvenida=true; save();
+      }
+    }
+  }catch(e){ alert('El link de configuración está incompleto. Pide que te lo envíen de nuevo.'); }
+  history.replaceState(null,'',location.pathname);
+})();
 
 // Pedir al navegador que no borre los datos por falta de espacio
 navigator.storage && navigator.storage.persist && navigator.storage.persist();
@@ -122,7 +158,10 @@ function semana(cual){
   const fin = new Date(ini); fin.setDate(fin.getDate()+7);
   return {ini, fin, items: regs.filter(r=>{const t=new Date(r.ts);return t>=ini&&t<fin}).sort((a,b)=>a.ts<b.ts?-1:1)};
 }
-const pasadaPendiente = ()=>{ const s=semana('pasada'); return s.items.length>0 && !enviados[s.ini.toISOString()]; };
+// Pendiente: la semana pasada no se envió (aunque no haya peajes), si el teléfono ya estaba en uso esa semana
+const pasadaPendiente = ()=>{ const s=semana('pasada');
+  return !!desde && new Date(desde) < s.fin && !enviados[s.ini.toISOString()]; };
+const atrasado = ()=> pasadaPendiente() && new Date().getDay()!==0;   // ya no es domingo
 
 // ── Registrar ───────────────────────────────────────────────────────
 function registrar(peaje){
@@ -165,7 +204,7 @@ function enviar(cual){
 
 // ── Pantallas ───────────────────────────────────────────────────────
 function vSetup(){
-  const c=cfg||{chofer:'',numero:NUMERO_DUENO_DEFECTO,clave:'',carros:[],peajes:[]};
+  const c=cfg||{chofer:'',numero:NUMERO_DUENO_DEFECTO,carros:[],peajes:[]};
   return `<main style="padding-bottom:40px"><h1 style="margin:8px 4px 0">⚙️ Configuración</h1>
   <p class="mut" style="margin:6px 4px">La hace el dueño al entregar el teléfono.</p>
   <label>Nombre del chofer</label><input id="sChofer" value="${esc(c.chofer)}" placeholder="Ej: Pedro">
@@ -174,11 +213,16 @@ function vSetup(){
   <textarea id="sCarros" placeholder="Carro 1, GBA-1234&#10;Carro 2, PCX-5678">${esc(c.carros.map(x=>x.nombre+', '+x.placa).join('\n'))}</textarea>
   <label>Peajes — uno por línea: <b>Nombre, Monto</b></label>
   <textarea id="sPeajes" placeholder="Durán, 1&#10;Boliche, 1&#10;Naranjal, 2">${esc(c.peajes.map(x=>x.nombre+', '+x.monto).join('\n'))}</textarea>
-  <label>Clave del dueño (4 números)</label><input id="sClave" type="password" inputmode="numeric" maxlength="8" value="${esc(c.clave)}">
+  <label>Clave del dueño (4 a 8 números)</label><input id="sClave" type="password" inputmode="numeric" maxlength="8" placeholder="${cfg?'Déjala vacía para mantener la actual':''}">
   <div class="hint">Protege esta pantalla y el borrado de registros. El chofer no debe saberla.</div>
   <div class="err" id="sErr"></div>
   <button class="prim" id="sGuardar">Guardar</button>
-  ${cfg?'<button class="wa sec" id="sCancel" style="margin-top:10px">Cancelar</button>':''}</main>`;
+  ${cfg?'<button class="wa sec" id="sCancel" style="margin-top:10px">Cancelar</button>':''}
+  ${cfg?`<h2 style="margin-top:34px;color:var(--txt);font-size:20px">📲 Enviar la app a un chofer</h2>
+  <p class="mut" style="margin:0 4px">Le llega un link que configura su teléfono solo, con sus carros y peajes. No ve tu clave.
+  Si cambias carros o peajes, guarda y vuelve a enviarle el link.</p>
+  <label>Nombre del chofer</label><input id="lNombre" placeholder="Ej: Pedro">
+  <button class="wa" id="lEnviar" style="margin-top:14px">💬 Enviar link por WhatsApp</button>`:''}</main>`;
 }
 function vClave(){
   const d='●'.repeat(pinIn.length)||'&nbsp;';
@@ -188,7 +232,9 @@ function vClave(){
 }
 function vPeajes(){
   let h='';
-  if(pasadaPendiente()) h+=`<div class="banner">📤 Envía el reporte de la semana pasada <button id="bnEnviar">ENVIAR</button></div>`;
+  if(pasadaPendiente()) h+= atrasado()
+    ? `<div class="banner" style="background:var(--bad);color:#fff">⚠️ Reporte ATRASADO: envíalo ya <button id="bnEnviar">ENVIAR</button></div>`
+    : `<div class="banner">📤 Hoy es domingo: envía el reporte de la semana <button id="bnEnviar">ENVIAR</button></div>`;
   if(!carro) return h+`<h2>¿Qué carro manejas hoy?</h2><div class="grid">${cfg.carros.map((c,i)=>
     `<button class="big" data-carro="${i}">🚗 ${esc(c.nombre)}<small>${esc(c.placa)}</small></button>`).join('')}</div>`;
   const hoy=new Date().toDateString();
@@ -223,7 +269,32 @@ function vMas(){
   <p class="mut" style="margin:16px 4px;font-size:13px">Los datos se guardan solo en este teléfono. No borres los datos del navegador.</p>`;
 }
 
+function vBienvenida(){
+  const app = window.matchMedia('(display-mode: standalone)').matches;
+  return `<main style="padding:24px 18px"><div style="font-size:56px">👋</div>
+  <h1 style="margin:8px 0">¡Listo, ${esc(cfg.chofer)}!</h1>
+  <p style="font-size:18px;line-height:1.5">La app ya tiene tus carros y peajes.</p>
+  ${app?'':`<div class="list" style="padding:16px;font-size:17px;line-height:1.6">
+    <b>Antes de empezar, instálala:</b><br>
+    1. Toca los <b>3 puntitos ⋮</b> arriba a la derecha de Chrome.<br>
+    2. Toca <b>Agregar a pantalla de inicio</b> → <b>Agregar</b>.<br>
+    3. Desde ahora ábrela con el ícono <b>Peajes</b>.</div>`}
+  <div class="list" style="padding:16px;font-size:17px;line-height:1.6;margin-top:14px">
+    <b>Cómo se usa:</b><br>🚗 Elige el carro que manejas.<br>🛣️ Al pasar un peaje, toca su botón.<br>
+    ↩️ Si te equivocas, toca <b>DESHACER</b>.<br>📤 El <b>domingo</b> toca <b>ENVIAR</b> en el aviso amarillo.</div>
+  <button class="prim" id="bEmpezar">Empezar</button></main>`;
+}
+function vAtrasado(){
+  const s=semana('pasada');
+  return `<main style="padding:28px 18px;text-align:center"><div style="font-size:64px">⚠️</div>
+  <h1 style="margin:8px 0">Falta enviar el reporte</h1>
+  <p style="font-size:18px;line-height:1.5">Semana del ${fDia(s.ini)} al ${fDia(new Date(s.fin-1000))}.<br>Tócalo ahora, toma 5 segundos.</p>
+  <button class="wa" id="atEnviar" style="margin-top:20px">💬 Enviar por WhatsApp</button>
+  <button class="wa sec" id="atLuego">Ahora no</button></main>`;
+}
 function render(){
+  if(cfg && !bienvenida && !pinOk && tab!=='setup' && !avisoVisto && atrasado()){ $('#app').innerHTML=vAtrasado(); return bind(); }
+  if(bienvenida){ $('#app').innerHTML=vBienvenida(); return bind(); }
   if(pinOk) { $('#app').innerHTML=vClave(); return bind(); }
   if(!cfg||tab==='setup'){ $('#app').innerHTML=vSetup(); return bind(); }
   const tabs=[['peajes','🛣️','Peajes'],['semana','📋','Semana'],['mas','☰','Más']];
@@ -244,7 +315,7 @@ function bind(){
   all('[data-borrar]',b=>pedirClave(()=>{regs=regs.filter(r=>r.id!==b.dataset.borrar);save()}));
   all('[data-k]',b=>{const k=b.dataset.k;
     if(k==='✕'){pinOk=null;return render()}
-    if(k==='OK'){ if(pinIn===cfg.clave){const f=pinOk;pinOk=null;f();} else {pinErr='Clave incorrecta';pinIn=''} return render(); }
+    if(k==='OK'){ claveOk(pinIn).then(ok=>{ if(ok){const f=pinOk;pinOk=null;f();} else {pinErr='Clave incorrecta';pinIn=''} render(); }); return; }
     if(pinIn.length<8)pinIn+=k; render();});
   on('chipCarro',()=>{carro=null;tab='peajes';save();render()});
   on('btnCarro',()=>{carro=null;tab='peajes';save();render()});
@@ -253,15 +324,23 @@ function bind(){
   on('btnEnviar',()=>enviar(semSel));
   on('btnOtro',()=>{$('#otroNom').value='';$('#otroMonto').value='';$('#otro').showModal()});
   on('sCancel',()=>{tab='mas';render()});
-  on('sGuardar',()=>{
+  on('atEnviar',()=>{avisoVisto=true;enviar('pasada')});
+  on('atLuego',()=>{avisoVisto=true;render()});
+  on('bEmpezar',()=>{bienvenida=false;tab='peajes';render()});
+  on('lEnviar',()=>{
+    const n=$('#lNombre').value.trim(); if(!n) return alert('Escribe el nombre del chofer');
+    location.href='https://wa.me/?text='+encodeURIComponent(mensajeChofer(n));
+  });
+  on('sGuardar',async()=>{
     const lineas=id=>$(id).value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const i=l.lastIndexOf(',');return i<0?[l,'']:[l.slice(0,i).trim(),l.slice(i+1).trim()]});
-    const nuevo={chofer:$('#sChofer').value.trim(),numero:$('#sNum').value.replace(/\D/g,''),clave:$('#sClave').value.trim(),
+    const nuevo={chofer:$('#sChofer').value.trim(),numero:$('#sNum').value.replace(/\D/g,''),clave:$('#sClave').value.trim(),claveH:cfg&&cfg.claveH,
       carros:lineas('#sCarros').map(([n,p])=>({nombre:n,placa:p})),
       peajes:lineas('#sPeajes').map(([n,m])=>({nombre:n,monto:Number(String(m).replace('$','').replace(',','.'))}))};
     const err=!nuevo.chofer?'Falta el nombre del chofer':nuevo.numero.length<10?'Revisa el número de WhatsApp (ej. 593991234567)':
       !nuevo.carros.length?'Agrega al menos un carro':!nuevo.peajes.length?'Agrega al menos un peaje':
-      nuevo.peajes.some(p=>!(p.monto>0))?'Cada peaje necesita un monto (ej. Durán, 1)':!/^\d{4,8}$/.test(nuevo.clave)?'La clave debe tener 4 a 8 números':'';
+      nuevo.peajes.some(p=>!(p.monto>0))?'Cada peaje necesita un monto (ej. Durán, 1)':!(/^\d{4,8}$/.test(nuevo.clave)||(!nuevo.clave&&(nuevo.claveH||(cfg&&cfg.clave))))?'La clave debe tener 4 a 8 números':'';
     if(err){$('#sErr').textContent=err;return}
+    nuevo.claveH = nuevo.clave ? await huella(nuevo.clave) : (nuevo.claveH || await huella(cfg.clave)); delete nuevo.clave;
     cfg=nuevo; if(carro&&!cfg.carros.some(c=>c.nombre===carro.nombre))carro=null; tab='peajes'; save(); render();
   });
 }
@@ -270,7 +349,7 @@ $('#otro').addEventListener('close',()=>{
   const m=parseFloat($('#otroMonto').value), n=$('#otroNom').value.trim()||'Otro peaje';
   if(m>0&&m<1000) registrar({nombre:n,monto:m});
 });
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden) render(); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) avisoVisto=false; else render(); });
 
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
 render();
